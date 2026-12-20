@@ -1,0 +1,10 @@
+{
+  "name": "dianxiaoer-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "店小二數位官方服務網站",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "preview": "python3 -m http.server 8080"
+  }
+}

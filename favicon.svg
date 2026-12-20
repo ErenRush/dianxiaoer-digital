@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="店小二數位">
+  <rect width="64" height="64" rx="16" fill="#103D33"/>
+  <rect x="10" y="14" width="44" height="30" rx="8" fill="#F8F5EE"/>
+  <path d="M22 44 L28 44 L24 52 Z" fill="#F8F5EE"/>
+  <circle cx="24" cy="29" r="3.2" fill="#103D33"/>
+  <circle cx="32" cy="29" r="3.2" fill="#103D33"/>
+  <circle cx="40" cy="29" r="3.2" fill="#103D33"/>
+  <rect x="18" y="50" width="28" height="4" rx="2" fill="#EAB308"/>
+</svg>
