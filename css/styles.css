@@ -484,3 +484,18 @@ thead .col-featured span{color:var(--forest-deep)}
   .rules-box{padding:22px 16px}
   .showcase-dev-notice{border-radius:14px;text-align:left}
 }
+
+/* 作品範例：三組實機案例 */
+.case-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;align-items:stretch}
+.case-card{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-md);overflow:hidden;transition:transform .35s,box-shadow .35s}
+.case-card:hover{transform:translateY(-6px)}
+.case-media{margin:0;padding:28px 28px 0;display:flex;justify-content:center;align-items:flex-start;background:linear-gradient(180deg,rgba(15,47,40,.06),rgba(201,164,92,.08));height:440px;overflow:hidden}
+.case-media img{width:auto;max-width:100%;height:auto;border-radius:26px 26px 0 0;border:6px solid #141816;border-bottom:0;box-shadow:0 18px 40px -22px rgba(15,47,40,.55)}
+.case-copy{display:flex;flex-direction:column;flex:1;padding:24px 26px 28px}
+.case-num{font-size:13px;font-weight:700;letter-spacing:.12em;color:var(--gold,#C9A45C);margin:0 0 8px}
+.case-copy h3{font-size:21px;line-height:1.4;color:var(--forest);margin:0 0 10px}
+.case-copy>p:not(.case-num){color:var(--ink-2);font-size:15.5px;line-height:1.75;margin:0 0 18px}
+.case-actions{margin-top:auto}
+.case-actions .btn{width:100%;justify-content:center;text-align:center}
+@media (max-width:1024px){.case-grid{grid-template-columns:1fr;gap:24px;max-width:560px;margin:0 auto}.case-media{height:420px}}
+@media (max-width:480px){.case-media{height:380px;padding:22px 22px 0}.case-copy{padding:20px 20px 24px}}
