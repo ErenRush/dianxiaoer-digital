@@ -1,0 +1,108 @@
+# 店小二預約通｜外部健康檢查與告警（GitHub Actions 免費方案）
+# 放置位置：GitHub 儲存庫的 .github/workflows/uptime-monitor.yml
+# 每 15 分鐘以純 GET 檢查 /api/health；單次檢查最多嘗試 3 次（首次＋重試 2 次）以避免誤報。
+# 異常：自動開立（或更新）帶 uptime-alert 標籤的 Issue；GitHub 會依個人通知設定寄 Email 給關注者。
+# 恢復：自動留言並關閉該 Issue。
+# 注意：GitHub 排程最短間隔為 5 分鐘，且在尖峰時段可能延遲數分鐘；公開儲存庫免費且不限分鐘數。
+name: uptime-monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/uptime-monitor.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime-monitor
+  cancel-in-progress: false
+
+env:
+  HEALTH_URL: https://dianxiaoer-booking-api.dianxiaoer-digital.workers.dev/api/health
+  TIMEOUT_SECONDS: "10"
+  MAX_ATTEMPTS: "3"
+  RETRY_DELAY_SECONDS: "20"
+  ISSUE_LABEL: uptime-alert
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 健康檢查（失敗重試 2 次）
+        id: health
+        run: |
+          set -u
+          ok=false
+          reason=""
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            body_file="$(mktemp)"
+            result="$(curl -sS -o "$body_file" -w '%{http_code} %{time_total}' \
+              --max-time "$TIMEOUT_SECONDS" -H 'Accept: application/json' "$HEALTH_URL" 2>/dev/null || true)"
+            code="$(echo "$result" | awk '{print $1}')"
+            elapsed="$(echo "$result" | awk '{print $2}')"
+            code="${code:-000}"
+            elapsed="${elapsed:-0}"
+            if [ "$code" != "200" ]; then
+              reason="HTTP 狀態碼 ${code}（預期 200）"
+            elif ! python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d, dict) and d.get("ok") is True else 1)' "$body_file"; then
+              reason="回應 JSON 的 ok 不是 true"
+            elif awk -v t="$elapsed" -v lim="$TIMEOUT_SECONDS" 'BEGIN { exit !(t > lim) }'; then
+              reason="回應時間 ${elapsed} 秒（超過 ${TIMEOUT_SECONDS} 秒）"
+            else
+              ok=true
+              reason="HTTP 200，ok=true，回應 ${elapsed} 秒"
+            fi
+            rm -f "$body_file"
+            echo "第 ${attempt} 次檢查：${reason}"
+            if [ "$ok" = "true" ]; then break; fi
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then sleep "$RETRY_DELAY_SECONDS"; fi
+          done
+          echo "ok=${ok}" >> "$GITHUB_OUTPUT"
+          echo "reason=${reason}" >> "$GITHUB_OUTPUT"
+
+      - name: 異常時開立或更新告警 Issue
+        if: steps.health.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.health.outputs.reason }}
+        run: |
+          set -euo pipefail
+          gh label create "$ISSUE_LABEL" --repo "$GITHUB_REPOSITORY" --color B60205 \
+            --description "預約通健康檢查告警" 2>/dev/null || true
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$ISSUE_LABEL" --state open \
+            --json number --jq '.[0].number // empty')"
+          now="$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+          body="檢查時間：${now}（台北時間）
+          目標：${HEALTH_URL}
+          結果：連續 ${MAX_ATTEMPTS} 次檢查皆失敗
+          原因：${REASON}
+          執行紀錄：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --label "$ISSUE_LABEL" \
+              --title "[告警] 店小二預約通 /api/health 異常" --body "$body"
+          fi
+          exit 1
+
+      - name: 恢復正常時關閉告警 Issue
+        if: steps.health.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.health.outputs.reason }}
+        run: |
+          set -euo pipefail
+          now="$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --label "$ISSUE_LABEL" --state open \
+              --json number --jq '.[].number'); do
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" \
+              --comment "已恢復正常：${now}（台北時間），${REASON}"
+          done
